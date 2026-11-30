@@ -2341,6 +2341,8 @@ taken from: https://christiantietze.de/posts/2024/01/emacs-sqlite-mode-open-sqli
   :bind
   (:map ghostel-mode-map
    ("C-S-g" . ma/ghostel-send-C-S-g)
+   ;; Close just this frame instead of killing the whole Emacs.
+   ("C-x C-c" . delete-frame)
    :map ghostel-semi-char-mode-map
    ("C-k" . ma/ghostel-kill-line)
    ("C-/" . ma/ghostel-undo)
@@ -2494,10 +2496,12 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
     (server-done))
 
   (defvar-keymap ma/claude-code-ide-edit-mode-map
-    "C-x C-s" #'ma/claude-code-ide-save-and-finish)
+    "C-c C-c" #'ma/claude-code-ide-save-and-finish
+    ;; Out of habit from `emacsclient -t' this would kill the whole Emacs.
+    "C-x C-c" (lambda () (interactive) (message "Use C-c C-c to finish")))
 
   (define-minor-mode ma/claude-code-ide-edit-mode
-    "Buffer opened from Claude Code's external editor; C-x C-s finishes it."
+    "Buffer opened from Claude Code's external editor; C-c C-c finishes it."
     :lighter " Claude-edit")
 
   (defun ma/claude-code-ide--server-window (buffer)
