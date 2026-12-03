@@ -261,6 +261,9 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    `(default    ((t (:background "#282828"))))
    `(fringe     ((t (:background "#282828"))))
    `(region     ((t (:background "#333333"))))
+   ;; doom-one's hl-line (#21242b) is darker than the carbon bg and
+   ;; barely visible; lifted so the current line stands out.
+   `(hl-line    ((t (:background "#3e4451" :extend t))))
 
    ;; doom-one's font-lock-type-face (struct/class/type names) is a very
    ;; saturated gold (#ECBE7B) that jumps out too much on the carbon bg;
@@ -874,6 +877,7 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
          :map magit-section-mode-map
          ("M-e" . ma/magit-section-forward-parent)
          ("M-a" . ma/magit-section-backward-parent))
+  :hook (magit-log-mode . hl-line-mode)
   :custom
   ;; (magit-auto-revert-mode nil)
   ;; (global-auto-revert-mode nil)
