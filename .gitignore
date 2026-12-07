@@ -31,3 +31,13 @@ var/
 /undo/
 /.cache/
 /devdocs
+/.org-id-locations
+/dirvish/
+/forge-database.sqlite
+/history
+/org-roam.db
+/projectile-frecency.eld
+/projects
+/request/
+/server/
+/tree-sitter/

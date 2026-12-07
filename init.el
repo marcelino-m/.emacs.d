@@ -270,6 +270,12 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    ;; muted down while staying in the same yellow family.
    `(font-lock-type-face ((t (:foreground "#C9A873" :weight medium))))
 
+   ;; doom-one's comments (#5B6268) are too dim on the carbon bg and make
+   ;; long doc comments (e.g. in YAML configs) hard to read; lifted to a
+   ;; lighter gray that still recedes behind code.
+   `(font-lock-comment-face           ((t (:foreground "#8B939C"))))
+   `(font-lock-comment-delimiter-face ((t (:inherit font-lock-comment-face))))
+
    ;; carbon modeline (darker than background, not pure black)
    ;; :box color must be set explicitly too -- doom-one's padding box
    ;; keeps its own bluish color otherwise, since we don't override it.
@@ -874,6 +880,8 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
          :map magit-mode-map
          ;; Evita `magit-reset-quickly' por accidente.
          ("x" . nil)
+         :map magit-log-mode-map
+         ("M-RET" . ma/magit-show-commit-same-window)
          :map magit-section-mode-map
          ("M-e" . ma/magit-section-forward-parent)
          ("M-a" . ma/magit-section-backward-parent))
@@ -902,6 +910,12 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
     (interactive)
     (let ((magit-display-buffer-function  #'ma/display-buffer-same-windows))
       (magit-diff-buffer-file)))
+
+  (defun ma/magit-show-commit-same-window ()
+    "Show the commit at point in the current window, replacing the log."
+    (interactive)
+    (let ((magit-display-buffer-function #'ma/display-buffer-same-windows))
+      (call-interactively #'magit-show-commit)))
 
 
   (defun ma/magit-section-forward-parent ()
@@ -2159,6 +2173,7 @@ Falls back to `ma/capture-dir' when not inside a project."
             (tags-todo "+feat")
             (tags-todo "+refactor")
             (tags-todo "+check")
+            (tags-todo "priorize")
             (tags-todo "+@code-bug-fix-feat-chore-refactor-check-next"))
            ((org-agenda-sorting-strategy '(todo-state-down priority-down)))))))
 
@@ -2603,3 +2618,13 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
   (markdown-mode . breadcrumb-local-mode)
   (yaml-ts-mode  . breadcrumb-local-mode))
 
+(use-package yafolding
+  :ensure t
+  :diminish
+  :hook (prog-mode-hook . yafolding-mode)
+  :bind (:map yafolding-mode-map
+              ("<backtab>" . yafolding-toggle-element)))
+
+(use-package highlight-indent-guides
+  :ensure t
+  :diminish)
