@@ -2497,8 +2497,8 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
 
   (defvar-keymap ma/claude-code-ide-edit-mode-map
     "C-c C-c" #'ma/claude-code-ide-save-and-finish
-    ;; Out of habit from `emacsclient -t' this would kill the whole Emacs.
-    "C-x C-c" (lambda () (interactive) (message "Use C-c C-c to finish")))
+    ;; Habit from `emacsclient -t'; unbound, it would kill the whole Emacs.
+    "C-x C-c" #'ma/claude-code-ide-save-and-finish)
 
   (define-minor-mode ma/claude-code-ide-edit-mode
     "Buffer opened from Claude Code's external editor; C-c C-c finishes it."
