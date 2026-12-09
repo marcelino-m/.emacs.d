@@ -51,6 +51,11 @@
      )
    )
 
+;; Use the ts-mode instead of the classic mode (also for `-*- mode: X -*-'
+;; cookies) only for languages whose grammar is installed and loadable
+;; in tree-sitter/.  Add a mode here after installing its grammar.
+(setopt treesit-enabled-modes '(go-ts-mode python-ts-mode yaml-ts-mode))
+
 
 ;; disable some warning
 (put 'upcase-region 'disabled nil)
