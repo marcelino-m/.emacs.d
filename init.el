@@ -652,7 +652,7 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
   :diminish ethan-wspace-mode
   :init
   (setq mode-require-final-newline nil)
-  (add-hook 'org-mode            #'ethan-wspace-mode)
+  (add-hook 'org-mode-hook       #'ethan-wspace-mode)
   (add-hook 'org-src-mode-hook   #'ethan-wspace-clean-all)
   (add-hook 'prog-mode-hook      #'ethan-wspace-mode)
   (add-hook 'markdown-mode-hook  #'ethan-wspace-mode)
@@ -791,6 +791,16 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
     "Ignore remote directories when finding project root."
     (unless (file-remote-p default-directory)
       (apply orig-fn args)))
+
+  ;; Projects with a Taskfile use go-task instead of make.  Registered types
+  ;; are consed to the front, so this wins over go/make/etc. detection.
+  (projectile-register-project-type
+   'taskfile '((:any "Taskfile.yml" "Taskfile.yaml"
+                     "Taskfile.dist.yml" "Taskfile.dist.yaml"))
+   :project-file 'none
+   :compile "task"
+   :test    "task test"
+   :run     "task run")
 
   (add-to-list 'projectile-other-file-alist '("tsx"   . ("sass" "scss" "css")))
   (add-to-list 'projectile-other-file-alist '("scss"  . ("tsx" "ts")))
