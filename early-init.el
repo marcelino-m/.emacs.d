@@ -31,7 +31,7 @@
 
 ;;; General behavior
 
-;; Buffer-local variables: set their default value.
+;; Default values for buffer-local settings.
 (setq-default tab-width 4
               truncate-lines t)
 
@@ -68,3 +68,13 @@
           (lambda ()
             (setq gc-cons-threshold (* 256 1024 1024)
                   gc-cons-percentage 0.1)))
+
+
+;;; Packages
+
+;; ethan-wspace's autoloads enable `global-ethan-wspace-mode' by default
+;; while packages are activated, before the first frame exists; computing
+;; its face then fails with (wrong-type-argument number-or-marker-p nil).
+;; It is enabled per mode from init.el instead, so keep the global mode off.
+;; Being already bound, the autoloaded defcustom leaves this value alone.
+(defvar global-ethan-wspace-mode nil)
