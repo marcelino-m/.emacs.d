@@ -2631,7 +2631,10 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
   :ensure t
   :hook
   (markdown-mode . breadcrumb-local-mode)
-  (yaml-ts-mode  . breadcrumb-local-mode))
+  (yaml-ts-mode  . breadcrumb-local-mode)
+  ;; Never abbreviate intermediate keys in YAML paths.
+  (yaml-ts-mode  . (lambda ()
+                     (setq-local breadcrumb-imenu-max-length most-positive-fixnum))))
 
 (use-package yafolding
   :ensure t
