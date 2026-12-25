@@ -2636,12 +2636,15 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
 
 (use-package breadcrumb
   :ensure t
+  :custom
+  ;; Never abbreviate intermediate crumbs.
+  (breadcrumb-imenu-max-length most-positive-fixnum)
   :hook
   (markdown-mode . breadcrumb-local-mode)
   (yaml-ts-mode  . breadcrumb-local-mode)
-  ;; Never abbreviate intermediate keys in YAML paths.
-  (yaml-ts-mode  . (lambda ()
-                     (setq-local breadcrumb-imenu-max-length most-positive-fixnum))))
+  :config
+  ;; Show only the imenu path, never the file name (there is no option for it).
+  (advice-add 'breadcrumb--header-line :override #'breadcrumb-imenu-crumbs))
 
 (use-package yafolding
   :ensure t
