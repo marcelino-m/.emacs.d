@@ -787,7 +787,8 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
     [("f" "Find file" projectile-find-file)
      ("d" "Dired" projectile-dired)
      ("v" "Magit status" magit-status)
-     ("w" "Worktrees" ma/projectile-magit-worktree)])
+     ("w" "Worktrees" ma/projectile-magit-worktree)
+     ("c" "Claude Code" claude-code-ide-toggle)])
 
   ;; projectile slows down tramp-mode
   ;; https://www.reddit.com/r/emacs/comments/320cvb/projectile_slows_tramp_mode_to_a_crawl_is_there_a/
