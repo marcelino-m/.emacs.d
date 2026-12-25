@@ -2649,7 +2649,9 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
 (use-package yafolding
   :ensure t
   :diminish
-  :hook (prog-mode-hook . yafolding-mode)
+  :hook
+  (prog-mode-hook . yafolding-mode)
+  (yaml-ts-mode   . yafolding-mode)
   :bind (:map yafolding-mode-map
               ("<backtab>" . yafolding-toggle-element)))
 
