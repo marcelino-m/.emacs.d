@@ -1966,11 +1966,11 @@ examples/, tests/ or benches/ are never compiled and report nothing."
 
   (setq org-todo-keywords
         '((sequence
-           "TODO(t)" "DOING(d)" "STOPPED(s)" "|" )
+           "TODO(t)" "DING(d)" "STOP(s)" "|" )
           (sequence
-           "WAITING(w)" "|" )
+           "WAIT(w)" "|" )
           (type
-           "|" "CANCELED(c)"  "DONE(e)")))
+           "|" "CANC(c)" "DONE(e)")))
 
 
   (setq org-enforce-todo-dependencies t)
@@ -2009,12 +2009,14 @@ examples/, tests/ or benches/ are never compiled and report nothing."
   :custom
   (org-modern-todo-faces
    '(("TODO"      :background "#df6967" :foreground "#3f3f3f" :weight bold)
-     ("WAITING"   :background "#e6b84e" :foreground "#3f3f3f" :weight bold)
+     ("WAIT"      :background "#e6b84e" :foreground "#3f3f3f" :weight bold)
+     ("DING"      :background "#ef9c58" :foreground "#3f3f3f" :weight bold)
+     ;; Still used by files with their own #+TODO line
      ("DOING"     :background "#ef9c58" :foreground "#3f3f3f" :weight bold)
-     ("STOPPED"   :background "#e6b84e" :foreground "#3f3f3f" :weight bold)
+     ("STOP"      :background "#e6b84e" :foreground "#3f3f3f" :weight bold)
      ("DONE"      :background "#8ccf8a" :foreground "#3f3f3f" :weight bold)
      ("DELEGATED" :background "#8ccf8a" :foreground "#3f3f3f" :weight bold)
-     ("CANCELED"  :background "#7fbf7f" :foreground "#dcdccc" :weight bold)
+     ("CANC"      :background "#7fbf7f" :foreground "#dcdccc" :weight bold)
      ("WANT"      :background "#5f5f5f" :foreground "#dcdccc" :weight bold)
      ("PENDING"   :background "#8a8a8a" :foreground "#3f3f3f" :weight bold)
      ("SUCCESS"   :background "#afd8af" :foreground "#3f3f3f" :weight bold)
