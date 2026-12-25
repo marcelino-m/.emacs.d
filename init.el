@@ -275,10 +275,6 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    ;; muted down while staying in the same yellow family.
    `(font-lock-type-face ((t (:foreground "#C9A873" :weight medium))))
 
-   ;; doom-one's comments (#5B6268) are too dim on the carbon bg and make
-   ;; long doc comments (e.g. in YAML configs) hard to read; lifted to a
-   ;; lighter gray that still recedes behind code.
-   `(font-lock-comment-face           ((t (:foreground "#8B939C"))))
    `(font-lock-comment-delimiter-face ((t (:inherit font-lock-comment-face))))
    ;; doom-one sets its own darker gray for docstrings, so Python docstrings
    ;; looked dimmer than Go doc comments; match the comment color.  The theme's
