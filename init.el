@@ -280,6 +280,10 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    ;; lighter gray that still recedes behind code.
    `(font-lock-comment-face           ((t (:foreground "#8B939C"))))
    `(font-lock-comment-delimiter-face ((t (:inherit font-lock-comment-face))))
+   ;; doom-one sets its own darker gray for docstrings, so Python docstrings
+   ;; looked dimmer than Go doc comments; match the comment color.  The theme's
+   ;; foreground must be unset explicitly or it wins over the inherited one.
+   `(font-lock-doc-face               ((t (:inherit font-lock-comment-face :foreground unspecified))))
 
    ;; carbon modeline (darker than background, not pure black)
    ;; :box color must be set explicitly too -- doom-one's padding box
