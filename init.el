@@ -807,6 +807,17 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    :test    "task test"
    :run     "task run")
 
+  ;; Fix: the dired/dirvish buffer of ~/.emacs.d flickers every 2.5 seconds.
+  ;; It was an endless loop:
+  ;;   1. auto-revert refreshes the dired buffer.
+  ;;   2. `dired-before-readin-hook' makes projectile save its known projects
+  ;;      to ~/.emacs.d/projectile-bookmarks.eld, even if nothing changed.
+  ;;   3. That write modifies ~/.emacs.d, so auto-revert goes back to 1.
+  ;; Saving only when the list changes breaks the loop.
+  (define-advice projectile-save-known-projects (:before-while (&rest _) only-if-changed)
+    "Skip the save when the known projects have not changed."
+    (not (equal projectile-known-projects projectile-known-projects-on-file)))
+
   (add-to-list 'projectile-other-file-alist '("tsx"   . ("sass" "scss" "css")))
   (add-to-list 'projectile-other-file-alist '("scss"  . ("tsx" "ts")))
   (add-to-list 'projectile-other-file-alist '("sass"  . ("tsx" "ts")))
