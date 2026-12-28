@@ -813,7 +813,7 @@ Like `projectile-recentf', but keeps the completion UI from sorting the list."
      ("d" "Dired" projectile-dired)
      ("v" "Magit status" magit-status)
      ("w" "Worktrees" ma/projectile-magit-worktree)
-     ("c" "Claude Code" claude-code-ide-toggle)])
+     ("c" "Claude Code" ma/claude-code-ide-here)])
 
   ;; One window layout per project, kept in each frame's parameters.
   (defun ma/projectile--window-roots ()
@@ -2661,6 +2661,7 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
 
 (use-package claude-code-ide
   :vc (:url "https://github.com/manzaltu/claude-code-ide.el" :rev :newest)
+  :commands (ma/claude-code-ide-here)
   :bind (("C-c cm" . claude-code-ide-menu)
          ("C-c ct" . claude-code-ide-toggle)
          ("M-S-<f11>" . claude-code-ide-toggle)
@@ -2802,6 +2803,22 @@ status, or dired outside a git repo."
                        (?q "cancelar" "No hacer nada"))))
           (?r (call-interactively #'claude-code-ide-resume))
           (?n (call-interactively #'claude-code-ide)))))))
+
+  (defun ma/claude-code-ide-here ()
+    "Show the project's Claude Code in the selected window, like `magit-status'."
+    (interactive)
+    (let* ((dir (claude-code-ide--get-working-directory))
+           (claude-code-ide-use-side-window nil)
+           (display-buffer-overriding-action '(display-buffer-same-window)))
+      (if-let* ((session (claude-code-ide-mcp--mru-session dir))
+                (buffer (claude-code-ide-mcp-session-buffer session)))
+          (progn
+            ;; A terminal shown in two windows of different sizes reflows badly.
+            (dolist (win (get-buffer-window-list buffer nil t))
+              (unless (eq win (selected-window))
+                (ignore-errors (delete-window win))))
+            (claude-code-ide--display-buffer-in-side-window buffer))
+        (claude-code-ide-toggle))))
 
   ;; Claude Code always names its prompt files claude-prompt-<id>.md.
   (add-to-list 'auto-mode-alist
