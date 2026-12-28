@@ -2678,6 +2678,21 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
   (setq claude-code-ide-terminal-backend 'ghostel)
   (setq claude-code-ide-window-width 75)
 
+  (defun ma/claude-code-ide-buffer-name (directory)
+    "Return the Claude Code buffer name for DIRECTORY, as \"parent/dir\"."
+    (let ((parts (split-string (abbreviate-file-name directory) "/" t)))
+      (format "*claude[%s]*" (string-join (last parts 2) "/"))))
+  (setq claude-code-ide-buffer-name-function #'ma/claude-code-ide-buffer-name)
+
+  (define-advice doom-modeline-segment--buffer-info
+      (:filter-return (text) claude-directory)
+    "Give the directory in Claude Code buffer names its own color."
+    (when (and (doom-modeline--active)
+               (string-match "\\*claude\\[\\(.*\\)\\]\\*" text))
+      (put-text-property (match-beginning 1) (match-end 1)
+                         'face 'doom-modeline-project-dir text))
+    text)
+
   ;; Ctrl+G in Claude runs $EDITOR.  `emacsclient -t' would nest this same
   ;; Emacs inside its own terminal buffer (keys like C-x hit the outer frame),
   ;; so use plain emacsclient and show the file in the Claude window itself.
@@ -2713,7 +2728,7 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
   (defun ma/claude-code-ide--server-window (buffer)
     "Show server BUFFER; inside a Claude window, take over just that window."
     (let ((win (selected-window)))
-      (if (not (string-prefix-p "*claude-code[" (buffer-name (window-buffer win))))
+      (if (not (string-prefix-p "*claude[" (buffer-name (window-buffer win))))
           (switch-to-buffer buffer)
         (let ((ret (list win (window-buffer win) (window-dedicated-p win))))
           (set-window-dedicated-p win nil)
@@ -2739,7 +2754,7 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
   (defun ma/claude-code-ide-ghostel-C-g ()
     "Send Escape in Claude Code terminals, C-g in other ghostel buffers."
     (interactive)
-    (if (string-prefix-p "*claude-code[" (buffer-name))
+    (if (string-prefix-p "*claude[" (buffer-name))
         (progn (deactivate-mark) (ghostel-send-key "escape"))
       (ghostel-send-C-g)))
   (with-eval-after-load 'ghostel
