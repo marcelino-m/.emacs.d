@@ -766,10 +766,10 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
   :diminish
   :bind-keymap ("C-;"   . projectile-command-map)
   :bind (:map projectile-command-map
-              (";"    . projectile-switch-project)
               ("s a" . consult-ripgrep)
               ("e"   . ma/projectile-recentf)
-              (","   . projectile-switch-project))
+              (";"   . ma/projectile-switch-project-with-layout)
+              (":"   . ma/projectile-switch-worktree-with-layout))
 
 
   :custom
@@ -814,6 +814,116 @@ Like `projectile-recentf', but keeps the completion UI from sorting the list."
      ("v" "Magit status" magit-status)
      ("w" "Worktrees" ma/projectile-magit-worktree)
      ("c" "Claude Code" claude-code-ide-toggle)])
+
+  ;; One window layout per project, kept in each frame's parameters.
+  (defun ma/projectile--window-roots ()
+    "Return the project root of each window in the frame, selected one first."
+    (delq nil (mapcar (lambda (window)
+                        (with-current-buffer (window-buffer window)
+                          (when-let* ((root (projectile-project-root)))
+                            (file-truename root))))
+                      (window-list))))
+
+  (defun ma/projectile--frame-project ()
+    "Return the root of the project the frame is working on.
+That is the last one switched to while some window still shows it, so
+visiting a library file does not count as leaving it.  Otherwise, the one
+shown in most windows."
+    (let ((last (frame-parameter nil 'ma/project))
+          (roots (ma/projectile--window-roots)))
+      (if (member last roots)
+          last
+        (or (car (seq-sort-by (lambda (root) (seq-count (lambda (r) (equal r root)) roots))
+                              #'> roots))
+            last))))
+
+  (defun ma/projectile--single-window ()
+    "Leave a single regular window, even if the selected one is a side window."
+    ;; Same trick as `tab-bar-new-tab-to': only a new window is free of the
+    ;; old one's parameters.
+    (let ((ignore-window-parameters t)
+          (window--sides-inhibit-check t))
+      (set-window-parameter nil 'window-atom nil)
+      (delete-other-windows)
+      (split-window nil window-safe-min-width t)
+      (delete-window)))
+
+  (defun ma/projectile--start-layout (project previous)
+    "Show the switch menu for PROJECT in a single window.
+Go back to the window configuration PREVIOUS if nothing gets opened."
+    (let ((buffer (window-buffer)))
+      (letrec ((finish
+                (lambda ()
+                  (remove-hook 'transient-post-exit-hook finish)
+                  (if (eq (window-buffer) buffer)
+                      (set-window-configuration previous)
+                    (set-frame-parameter nil 'ma/project (file-truename project))))))
+        (condition-case err
+            (progn
+              (ma/projectile--single-window)
+              (projectile-switch-project-by-name project)
+              (add-hook 'transient-post-exit-hook finish))
+          ((error quit)
+           (set-window-configuration previous)
+           (signal (car err) (cdr err)))))))
+
+  (defun ma/projectile--switch-with-layout (project current)
+    "Switch to PROJECT and bring back the windows it had in this frame.
+CURRENT is the window configuration to save for the project being left.  It
+must be taken before using the minibuffer, which resizes the windows."
+    (let* ((root (file-truename project))
+           (layouts (frame-parameter nil 'ma/project-layouts))
+           layout)
+      (when-let* ((leaving (ma/projectile--frame-project)))
+        (setf (alist-get leaving layouts nil nil #'equal) current)
+        (set-frame-parameter nil 'ma/project-layouts layouts))
+      (setq layout (alist-get root layouts nil nil #'equal))
+      (when layout
+        ;; Drop the windows whose buffer was killed meanwhile.  The value
+        ;; `delete' should do it, but Emacs 31.1.50 calls it as a function.
+        (let ((window-restore-killed-buffer-windows
+               (lambda (_frame entries _type)
+                 (dolist (entry entries)
+                   (ignore-errors (delete-window (car entry)))))))
+          (set-window-configuration layout)))
+      (if (and layout (member root (ma/projectile--window-roots)))
+          (set-frame-parameter nil 'ma/project root)
+        (ma/projectile--start-layout project current))))
+
+  (defun ma/projectile-switch-project-with-layout ()
+    "Switch to a project and bring back the windows it had in this frame.
+The current windows are saved for the project being left.  The first time,
+start with a single window showing what is chosen in the menu."
+    (interactive)
+    (let ((current (current-window-configuration)))
+      (ma/projectile--switch-with-layout
+       (projectile-completing-read "Switch to project with layout: "
+                                   (projectile-relevant-known-projects)
+                                   :category 'projectile-project)
+       current)))
+
+  (defun ma/projectile-switch-worktree-with-layout ()
+    "Like `ma/projectile-switch-project-with-layout', for this repo's worktrees."
+    (interactive)
+    (let* ((current (current-window-configuration))
+           (root (projectile-acquire-root))
+           (worktrees
+            (cl-loop for worktree in (projectile-worktrees-from-git root)
+                     for path = (plist-get worktree :path)
+                     unless (or (plist-get worktree :prunable)
+                                (file-equal-p path root))
+                     collect (cons (abbreviate-file-name path)
+                                   (plist-get worktree :label)))))
+      (unless worktrees
+        (user-error "This repository has no other worktrees"))
+      (ma/projectile--switch-with-layout
+       (projectile-completing-read
+        "Switch to worktree with layout: " (mapcar #'car worktrees)
+        :annotation-function (lambda (path)
+                               (when-let* ((branch (cdr (assoc path worktrees))))
+                                 (format " (%s)" branch)))
+        :category 'projectile-worktree)
+       current)))
 
   ;; projectile slows down tramp-mode
   ;; https://www.reddit.com/r/emacs/comments/320cvb/projectile_slows_tramp_mode_to_a_crawl_is_there_a/
