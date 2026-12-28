@@ -2616,7 +2616,26 @@ the mouse (e.g. Claude Code), else call FALLBACK with 3."
 
 (use-package gptel
   :ensure t
-  :diminish)
+  :diminish
+  :config
+  (setq gptel-model 'deepseek-flash
+        gptel-backend
+        (gptel-make-deepseek "DeepSeek"
+          :stream t
+          ;; `t' accepts any login; gptel only looks for "apikey" by default.
+          :key (lambda () (gptel-api-key-from-auth-source "api.deepseek.com" t))))
+
+  (setq gptel-system-prompt
+        "You are a large language model living in Emacs and a helpful
+assistant. Respond concisely. Hard-wrap prose at 70 columns. Never wrap code blocks, tables, headings or URLs and text like that.")
+  ;; Keep the menu's `default' directive in sync.
+  (setf (alist-get 'default gptel-directives) gptel-system-prompt)
+
+  (setq gptel-default-mode 'org-mode
+        ;; The model still reasons; its thinking is just not inserted.
+        gptel-include-reasoning nil)
+  ;; Top-level prompts, so the headings in the answer nest under them.
+  (setf (alist-get 'org-mode gptel-prompt-prefix-alist) "* "))
 
 (cl-defmacro ma/claude-code-ide-define-provider
     (name &key base-url auth-host model small-model env)
