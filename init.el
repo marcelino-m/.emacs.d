@@ -307,6 +307,10 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    `(magit-diff-removed-highlight  ((t (:background "#303030" :foreground "#bc4d44" :extend t :bold nil ))))
    `(magit-diff-context            ((t (:background unspecified  :foreground unspecified))))
    `(magit-diff-context-highlight  ((t (:background "#303030"  :foreground "#bbc2cf")))) ;; este !!
+   ;; White text instead of doom-one's near-black; the selected heading needs a
+   ;; darker purple than the theme's for it to be readable.
+   `(magit-diff-hunk-heading           ((t (:background "#4e4f67" :foreground "#ffffff" :extend t))))
+   `(magit-diff-hunk-heading-highlight ((t (:background "#6c62b5" :foreground "#ffffff" :extend t :bold nil))))
    ;; diff
    `(diff-added    ((t (:background unspecified :foreground "#7a9d4d" :extend t :inherit nil :bold nil))))
    `(diff-removed  ((t (:background unspecified :foreground "#bc4d44" :extend t :inherit nil :bold nil))))
