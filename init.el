@@ -768,6 +768,7 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
   :bind (:map projectile-command-map
               (";"    . projectile-switch-project)
               ("s a" . consult-ripgrep)
+              ("e"   . ma/projectile-recentf)
               (","   . projectile-switch-project))
 
 
@@ -791,9 +792,24 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
     (magit-status-setup-buffer default-directory)
     (magit-worktree))
 
+  (defun ma/projectile-recentf ()
+    "Visit another project file, the last focused ones first.
+Like `projectile-recentf', but keeps the completion UI from sorting the list."
+    (interactive)
+    (let* ((root (file-truename (projectile-acquire-root)))
+           (current (and buffer-file-name
+                         (file-relative-name buffer-file-name root))))
+      (find-file (expand-file-name
+                  (projectile-completing-read
+                   "Recent files: "
+                   (remove current (projectile-recentf-files))
+                   :sort-function #'identity)
+                  root))))
+
   (transient-define-prefix ma/projectile-switch-project-transient ()
     "Action to run after switching Projectile project."
     [("f" "Find file" projectile-find-file)
+     ("e" "Recent files" ma/projectile-recentf)
      ("d" "Dired" projectile-dired)
      ("v" "Magit status" magit-status)
      ("w" "Worktrees" ma/projectile-magit-worktree)
