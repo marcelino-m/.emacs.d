@@ -2773,17 +2773,35 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
     (keymap-set ghostel-mode-map "C-g" #'ma/claude-code-ide-ghostel-C-g))
 
   (define-advice claude-code-ide-toggle (:around (fn &rest args) offer-new)
-    "When the project has no Claude session, offer to resume or start one."
-    (if (claude-code-ide-mcp--sessions-for-project
-         (claude-code-ide--get-working-directory))
-        (apply fn args)
-      (pcase (car (read-multiple-choice
-                   "No hay sesión de Claude Code en este proyecto"
-                   '((?r "resume" "Retomar una sesión anterior")
-                     (?n "nueva" "Iniciar una sesión nueva")
-                     (?q "cancelar" "No hacer nada"))))
-        (?r (call-interactively #'claude-code-ide-resume))
-        (?n (call-interactively #'claude-code-ide)))))
+    "Offer to resume or start a session when the project has none.
+Hiding a Claude window that fills the frame shows the project's magit
+status, or dired outside a git repo."
+    (let* ((dir (claude-code-ide--get-working-directory))
+           (sole (seq-find
+                  (lambda (s)
+                    (eq (get-buffer-window (claude-code-ide-mcp-session-buffer s))
+                        (frame-root-window)))
+                  (claude-code-ide--visible-project-sessions dir))))
+      (cond
+       (sole
+        (let ((win (frame-root-window)))
+          (claude-code-ide--hidden-panel-set dir (list sole))
+          (claude-code-ide--touch-session sole)
+          (set-window-dedicated-p win nil)
+          (with-selected-window win
+            (if (locate-dominating-file dir ".git")
+                (magit-status-setup-buffer dir)
+              (dired dir)))))
+       ((claude-code-ide-mcp--sessions-for-project dir)
+        (apply fn args))
+       (t
+        (pcase (car (read-multiple-choice
+                     "No hay sesión de Claude Code en este proyecto"
+                     '((?r "resume" "Retomar una sesión anterior")
+                       (?n "nueva" "Iniciar una sesión nueva")
+                       (?q "cancelar" "No hacer nada"))))
+          (?r (call-interactively #'claude-code-ide-resume))
+          (?n (call-interactively #'claude-code-ide)))))))
 
   ;; Claude Code always names its prompt files claude-prompt-<id>.md.
   (add-to-list 'auto-mode-alist
