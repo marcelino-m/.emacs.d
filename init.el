@@ -630,6 +630,15 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
         '("/\\.emacs\\.d/\\(elpa/\\|backups/\\)"
           ".gitignore"))
 
+  ;; recentf only notices files when they are opened or saved.
+  (defun ma/recentf-track-focus (&rest _)
+    "Move the file in the selected window to the top of the recent list."
+    (with-current-buffer (window-buffer)
+      (when (and buffer-file-name (not (file-remote-p buffer-file-name)))
+        (recentf-add-file buffer-file-name))))
+  (add-hook 'window-selection-change-functions #'ma/recentf-track-focus)
+  (add-hook 'window-buffer-change-functions #'ma/recentf-track-focus)
+
   (recentf-mode +1))
 
 ;; save backups
