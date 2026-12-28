@@ -1507,6 +1507,12 @@ Otherwise defer to `split-window-sensibly'."
   ;; open large directory (over 20000 files) asynchronously with `fd' command
   (setq dirvish-large-directory-threshold 20000)
 
+  (defun ma/dired-hide-truncation-mark ()
+    "Hide the `$' that marks cut lines where there are no fringes (ttys)."
+    (setq buffer-display-table (or buffer-display-table (make-display-table)))
+    (set-display-table-slot buffer-display-table 'truncation ?\s))
+  (add-hook 'dired-mode-hook #'ma/dired-hide-truncation-mark)
+
   (defun ma/dirvish-render-per-window (render window &optional selected)
     "Call RENDER so that its overlays only apply to WINDOW.
 Otherwise windows showing the same buffer share the last rendered highlight."
