@@ -2693,6 +2693,14 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
                          'face 'doom-modeline-project-dir text))
     text)
 
+  (defun ma/claude-code-ide-trim-mode-line ()
+    "Hide needless info from the mode line of Claude Code buffers."
+    (when (string-prefix-p "*claude[" (buffer-name))
+      (setq-local doom-modeline-enable-buffer-position nil
+                  doom-modeline-buffer-encoding nil
+                  mode-name "")))
+  (add-hook 'ghostel-mode-hook #'ma/claude-code-ide-trim-mode-line)
+
   ;; Ctrl+G in Claude runs $EDITOR.  `emacsclient -t' would nest this same
   ;; Emacs inside its own terminal buffer (keys like C-x hit the outer frame),
   ;; so use plain emacsclient and show the file in the Claude window itself.
