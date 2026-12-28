@@ -1501,7 +1501,7 @@ Otherwise defer to `split-window-sensibly'."
   (setq dirvish-mode-line-format
         '(:left (sort symlink) :right (omit yank index)))
   (setq dirvish-attributes           ; The order *MATTERS* for some attributes
-        '(vc-state subtree-state nerd-icons collapse git-msg file-time file-size)
+        '(vc-state subtree-state nerd-icons collapse file-time file-size)
         dirvish-side-attributes
         '(vc-state nerd-icons collapse file-size))
   ;; open large directory (over 20000 files) asynchronously with `fd' command
