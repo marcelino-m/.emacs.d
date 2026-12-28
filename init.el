@@ -867,10 +867,11 @@ Go back to the window configuration PREVIOUS if nothing gets opened."
            (set-window-configuration previous)
            (signal (car err) (cdr err)))))))
 
-  (defun ma/projectile--switch-with-layout (project current)
+  (defun ma/projectile--switch-with-layout (project current &optional buffer)
     "Switch to PROJECT and bring back the windows it had in this frame.
 CURRENT is the window configuration to save for the project being left.  It
-must be taken before using the minibuffer, which resizes the windows."
+must be taken before using the minibuffer, which resizes the windows.
+If PROJECT has no layout yet, show BUFFER alone, or the switch menu if nil."
     (let* ((root (file-truename project))
            (layouts (frame-parameter nil 'ma/project-layouts))
            layout)
@@ -886,9 +887,14 @@ must be taken before using the minibuffer, which resizes the windows."
                  (dolist (entry entries)
                    (ignore-errors (delete-window (car entry)))))))
           (set-window-configuration layout)))
-      (if (and layout (member root (ma/projectile--window-roots)))
-          (set-frame-parameter nil 'ma/project root)
-        (ma/projectile--start-layout project current))))
+      (cond
+       ((and layout (member root (ma/projectile--window-roots)))
+        (set-frame-parameter nil 'ma/project root))
+       (buffer
+        (ma/projectile--single-window)
+        (set-window-buffer nil buffer)
+        (set-frame-parameter nil 'ma/project root))
+       (t (ma/projectile--start-layout project current)))))
 
   (defun ma/projectile-switch-project-with-layout ()
     "Switch to a project and bring back the windows it had in this frame.
@@ -2699,8 +2705,118 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
     (when (string-prefix-p "*claude[" (buffer-name))
       (setq-local doom-modeline-enable-buffer-position nil
                   doom-modeline-buffer-encoding nil
-                  mode-name "")))
+                  mode-name ""
+                  ;; The status dots already show it.
+                  ghostel-program-status-functions
+                  (remq 'ghostel-status-mode-line
+                        (default-value 'ghostel-program-status-functions)))))
   (add-hook 'ghostel-mode-hook #'ma/claude-code-ide-trim-mode-line)
+
+  ;; Dots in the mode line: is any Claude session done, working, blocked or failed?
+  (defconst ma/claude-status-faces
+    '((done . success) (working . font-lock-keyword-face)
+      (blocked . warning) (error . error))
+    "Face of each session state that gets a dot in the mode line.")
+
+  (defun ma/claude-status--sessions ()
+    "Return a list of (BUFFER STATE DETAIL) for each Claude Code session."
+    (cl-loop
+     for buffer in (buffer-list)
+     when (and (string-prefix-p "*claude[" (buffer-name buffer))
+               (claude-code-ide--buffer-session buffer))
+     collect
+     (let* ((records (mapcar #'cdr (buffer-local-value 'ghostel-program-status buffer)))
+            (find (lambda (state)
+                    (seq-find (lambda (r) (eq (plist-get r :state) state)) records)))
+            (record (or (funcall find 'blocked) (funcall find 'error)
+                        (cdr (assoc "" (buffer-local-value 'ghostel-program-status buffer)))))
+            (kind (plist-get record :kind)))
+       (list buffer
+             (or (plist-get record :state) 'idle)
+             (string-join (delq nil (list (and kind (symbol-name kind))
+                                          (plist-get record :msg)))
+                          ": ")))))
+
+  (defun ma/claude-status--go (buffer)
+    "Switch to the project layout of the Claude session in BUFFER and select it."
+    (let* ((dir (claude-code-ide-mcp-session-project-dir
+                 (claude-code-ide--buffer-session buffer)))
+           (root (or (projectile-project-root dir) dir)))
+      (ma/projectile--switch-with-layout root (current-window-configuration) buffer)
+      (unless (get-buffer-window buffer)
+        (claude-code-ide--display-buffer-in-side-window buffer))
+      (when-let* ((window (get-buffer-window buffer)))
+        (select-window window))))
+
+  (defun ma/claude-status-switch (event &optional state)
+    "Choose a Claude session, the ones needing attention first, and go to it.
+Show a popup menu if EVENT is a click, else use the minibuffer.
+With STATE, offer only the sessions in that state."
+    (interactive (list last-nonmenu-event))
+    (let* ((order '(blocked error done working idle))
+           (sessions (seq-sort-by (lambda (s) (or (seq-position order (nth 1 s)) 9))
+                                  #'< (seq-filter
+                                       (lambda (s) (or (null state) (eq (nth 1 s) state)))
+                                       (ma/claude-status--sessions))))
+           (choices
+            (mapcar (pcase-lambda (`(,buffer ,state ,detail))
+                      (cons (format "%-8s %s%s" state
+                                    (string-trim (buffer-name buffer) "\\*claude\\[" "\\]\\*")
+                                    (if (string-empty-p detail) ""
+                                      (concat "  " (truncate-string-to-width detail 60 nil nil t))))
+                            buffer))
+                    sessions))
+           (current (current-window-configuration)))
+      (unless choices
+        (user-error "No Claude Code sessions"))
+      (when-let* ((buffer
+                   (if (mouse-event-p event)
+                       (progn
+                         (select-window (posn-window (event-start event)))
+                         (x-popup-menu event (list "Claude Code" (cons "" choices))))
+                     (cdr (assoc (completing-read
+                                  "Claude session: "
+                                  (lambda (string pred action)
+                                    (if (eq action 'metadata)
+                                        '(metadata (display-sort-function . identity))
+                                      (complete-with-action action choices string pred)))
+                                  nil t)
+                                 choices)))))
+        (set-window-configuration current)
+        (ma/claude-status--go buffer))))
+
+  (defun ma/claude-status--dot (state face count)
+    "Return the dot for STATE: gray and inert if COUNT is zero, else in FACE."
+    (if (zerop count)
+        (propertize "●" 'face 'shadow)
+      (propertize "●"
+                  'face face
+                  'mouse-face 'mode-line-highlight
+                  'help-echo (format "Claude Code %s: %d\nmouse-1: choose a session"
+                                     state count)
+                  'local-map (define-keymap "<mode-line> <mouse-1>"
+                               (lambda (event)
+                                 (interactive "e")
+                                 (ma/claude-status-switch event state))))))
+
+  (defun ma/claude-status-dots ()
+    "Return the mode-line dots, one per state in `ma/claude-status-faces'."
+    (when-let* ((states (mapcar #'cadr (ma/claude-status--sessions))))
+      (concat "["
+              (mapconcat (pcase-lambda (`(,state . ,face))
+                           (ma/claude-status--dot state face (seq-count (lambda (s) (eq s state)) states)))
+                         ma/claude-status-faces " ")
+              "] ")))
+
+  ;; `time' is the rightmost segment of almost every doom-modeline layout.
+  (define-advice doom-modeline-segment--time
+      (:filter-return (text) claude-status)
+    "Add the Claude Code status dots in the selected window."
+    (if (doom-modeline--active)
+        (concat text " " (ma/claude-status-dots))
+      text))
+  (add-hook 'ghostel-program-status-functions
+            (lambda (&rest _) (force-mode-line-update t)) t)
 
   ;; Ctrl+G in Claude runs $EDITOR.  `emacsclient -t' would nest this same
   ;; Emacs inside its own terminal buffer (keys like C-x hit the outer frame),
