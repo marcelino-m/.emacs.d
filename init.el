@@ -2744,6 +2744,10 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
           (with-current-buffer buffer
             (setq ma/claude-code-ide--return-to ret)
             (ma/claude-code-ide-edit-mode 1)
+            (setq fill-column 68)
+            (auto-fill-mode 1)
+            (flyspell-mode 1)
+            (flyspell-buffer)
             (ethan-wspace-clean-all)
             (set-window-point win (point-max)))))))
 
@@ -2780,6 +2784,10 @@ The token is the auth-source password for AUTH-HOST.  ENV is an alist of extra v
                      (?q "cancelar" "No hacer nada"))))
         (?r (call-interactively #'claude-code-ide-resume))
         (?n (call-interactively #'claude-code-ide)))))
+
+  ;; Claude Code always names its prompt files claude-prompt-<id>.md.
+  (add-to-list 'auto-mode-alist
+               '("/claude-prompt-[^/]*\\.md\\'" . text-mode))
 
   (setq server-window #'ma/claude-code-ide--server-window)
   (add-hook 'server-done-hook #'ma/claude-code-ide--server-restore))
