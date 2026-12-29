@@ -837,6 +837,18 @@ shown in most windows."
                               #'> roots))
             last))))
 
+  (defvar ma/projectile-recent-roots nil
+    "Roots of the projects left, the last one first.  Saved by savehist.")
+  (add-to-list 'savehist-additional-variables 'ma/projectile-recent-roots)
+
+  (defun ma/projectile--by-access (projects)
+    "Sort PROJECTS by last access, the never accessed ones at the end."
+    (seq-sort-by (lambda (project)
+                   (or (seq-position ma/projectile-recent-roots
+                                     (file-name-as-directory (expand-file-name project)))
+                       most-positive-fixnum))
+                 #'< projects))
+
   (defun ma/projectile--single-window ()
     "Leave a single regular window, even if the selected one is a side window."
     ;; Same trick as `tab-bar-new-tab-to': only a new window is free of the
@@ -876,6 +888,8 @@ If PROJECT has no layout yet, show BUFFER alone, or the switch menu if nil."
            (layouts (frame-parameter nil 'ma/project-layouts))
            layout)
       (when-let* ((leaving (ma/projectile--frame-project)))
+        (setq ma/projectile-recent-roots
+              (cons leaving (delete leaving ma/projectile-recent-roots)))
         (setf (alist-get leaving layouts nil nil #'equal) current)
         (set-frame-parameter nil 'ma/project-layouts layouts))
       (setq layout (alist-get root layouts nil nil #'equal))
@@ -904,7 +918,9 @@ start with a single window showing what is chosen in the menu."
     (let ((current (current-window-configuration)))
       (ma/projectile--switch-with-layout
        (projectile-completing-read "Switch to project with layout: "
-                                   (projectile-relevant-known-projects)
+                                   (ma/projectile--by-access
+                                    (projectile-relevant-known-projects))
+                                   :sort-function #'identity
                                    :category 'projectile-project)
        current)))
 
@@ -924,7 +940,9 @@ start with a single window showing what is chosen in the menu."
         (user-error "This repository has no other worktrees"))
       (ma/projectile--switch-with-layout
        (projectile-completing-read
-        "Switch to worktree with layout: " (mapcar #'car worktrees)
+        "Switch to worktree with layout: "
+        (ma/projectile--by-access (mapcar #'car worktrees))
+        :sort-function #'identity
         :annotation-function (lambda (path)
                                (when-let* ((branch (cdr (assoc path worktrees))))
                                  (format " (%s)" branch)))
