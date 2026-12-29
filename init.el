@@ -397,7 +397,12 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
               ("C-<tab>" . minibuffer-complete)
               ("C-g"     . abort-minibuffers))
   :init
-  (vertico-mode))
+  (vertico-mode)
+  ;; These commands list the last used first, so do not sort them again.
+  (setq vertico-multiform-commands
+        '((projectile-switch-to-buffer (vertico-sort-function . nil))
+          (claude-code-ide-list-sessions (vertico-sort-function . nil))))
+  (vertico-multiform-mode))
 
 ;; Persist history over Emacs restarts. Vertico sorts by history position.
 (use-package savehist
