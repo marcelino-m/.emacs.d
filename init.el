@@ -1092,7 +1092,7 @@ start with a single window showing what is chosen in the menu."
   (magit-save-repository-buffers          'dontask)
   (magit-display-buffer-function          'magit-display-buffer-same-window-except-diff-v1)
   (magit-section-visibility-indicators     nil)
-  (magit-diff-adjust-tab-width            tab-width)
+  (magit-diff-adjust-tab-width            t)
   (magit-diff-refine-hunk                 'all)
   (magit-copy-revision-abbreviated        t)
   (magit-section-initial-visibility-alist '((untracked . show)
