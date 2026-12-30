@@ -1249,7 +1249,82 @@ Installed as `forge-checkout-worktree-read-directory-function'."
        (format "%s-%s" number (oref pullreq head-ref)))))
 
   (setq forge-checkout-worktree-read-directory-function
-        #'ma/forge-read-worktree-directory))
+        #'ma/forge-read-worktree-directory)
+
+  ;; Color open PRs by review state and show their reviewers.  Forge does not
+  ;; fetch reviews, so ask GitHub for them and keep them in the `reviews' slot,
+  ;; which Forge declares but does not use, as an alist of (LOGIN . STATE).
+  (defface ma/forge-pullreq-approved '((t :foreground "#7cb87c"))
+    "Open PR with an approval and no changes requested.")
+  (defface ma/forge-pullreq-changes '((t :foreground "#d98e48"))
+    "Open PR with changes requested.")
+  (defface ma/forge-pullreq-pending '((t :foreground "#7aa6c9"))
+    "Open PR without a verdict yet.")
+
+  ;; `latestReviews' has the comments but lacks whoever was asked again, and
+  ;; `latestOpinionatedReviews' has only the verdicts, so both are needed.
+  (unless (string-search "latestOpinionatedReviews"
+                         (format "%S" forge--github-pullreqs-fragment))
+    (setq forge--github-pullreqs-fragment
+          `((,@(car forge--github-pullreqs-fragment)
+             (latestReviews [(:edges t)] state (author __typename login))
+             (latestOpinionatedReviews [(:edges t)] state (author __typename login))))))
+
+  (define-advice forge--update-pullreq (:around (fn repo data &rest args) review-state)
+    "Store the reviews of the PR in DATA, except those by bots or its author."
+    (let ((pullreq (apply fn repo data args)))
+      (when (assq 'latestOpinionatedReviews data)
+        (let-alist data
+          (let (reviews)
+            (dolist (review (append .latestReviews .latestOpinionatedReviews))
+              (let-alist review
+                (unless (or (null .author.login)
+                            (equal .author.__typename "Bot")
+                            (equal .author.login (oref pullreq author)))
+                  (setf (alist-get .author.login reviews nil nil #'equal)
+                        (pcase .state
+                          ("APPROVED"          'approved)
+                          ("CHANGES_REQUESTED" 'changes)
+                          (_                   'commented))))))
+            (oset pullreq reviews (nreverse reviews)))))
+      pullreq))
+
+  (defun ma/forge--reviews (pullreq)
+    "Return the reviews of PULLREQ as an alist of (LOGIN . STATE)."
+    (let ((reviews (condition-case nil (oref pullreq reviews) (unbound-slot nil))))
+      (and (listp reviews) reviews)))
+
+  (define-advice forge--format-topic-title (:around (fn topic) review-state)
+    "Color the title of an open, non-draft PR by its review state."
+    (let ((title (funcall fn topic)))
+      (when (and (forge-pullreq-p topic)
+                 (eq (oref topic state) 'open)
+                 (not (oref topic draft-p)))
+        (let ((reviews (ma/forge--reviews topic)))
+          (magit--add-face-text-property
+           0 (length title)
+           (cond ((rassq 'changes reviews)  'ma/forge-pullreq-changes)
+                 ((rassq 'approved reviews) 'ma/forge-pullreq-approved)
+                 (t                         'ma/forge-pullreq-pending))
+           nil title)))
+      title))
+
+  (define-advice forge--insert-topic-labels (:after (topic &optional separate) reviewers)
+    "In topic lists, add the reviewers of an open PR after its labels.
+  Those who still have to review, or were asked to do it again, are gray."
+    (when (and separate (forge-pullreq-p topic) (eq (oref topic state) 'open))
+      (let* ((waiting (mapcar #'cadr (oref topic review-requests)))
+             (reviews (seq-remove (lambda (r) (member (car r) waiting))
+                                  (ma/forge--reviews topic))))
+        (pcase-dolist (`(,login . ,state)
+                       (append reviews (mapcar #'list waiting)))
+          (insert " " (magit--propertize-face
+                       (concat "@" login)
+                       (pcase state
+                         ('approved  'ma/forge-pullreq-approved)
+                         ('changes   'ma/forge-pullreq-changes)
+                         ('commented 'default)
+                         (_          'shadow)))))))))
 
 (use-package git-modes :ensure t :diminish)
 (use-package git-timemachine :ensure t :diminish)
