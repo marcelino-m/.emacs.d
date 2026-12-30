@@ -2943,6 +2943,126 @@ With STATE, offer only the sessions in that state."
   (add-hook 'ghostel-program-status-functions
             (lambda (&rest _) (force-mode-line-update t)) t)
 
+  ;; Floating panel with the state of every Claude session.
+  (defconst ma/claude-panel--buffer " *claude-panel*")
+
+  (defvar ma/claude-panel-mode)
+
+  (defvar ma/claude-panel--timer nil
+    "Timer refreshing the panel, for sessions that open or close.")
+
+  (defun ma/claude-panel--line (session)
+    "Return the clickable panel line for SESSION, a (BUFFER STATE DETAIL) list."
+    (pcase-let* ((`(,buffer ,state ,detail) session)
+                 (go (lambda ()
+                       (interactive)
+                       (select-frame-set-input-focus
+                        (or (frame-parent) (selected-frame)))
+                       (when (buffer-live-p buffer)
+                         (ma/claude-status--go buffer)))))
+      (propertize
+       (concat " "
+               (propertize "●" 'face (alist-get state ma/claude-status-faces 'shadow))
+               (format " %-8s %s" state
+                       (string-trim (buffer-name buffer) "\\*claude\\[" "\\]\\*"))
+               (unless (string-empty-p detail)
+                 (propertize (concat "  " (truncate-string-to-width detail 40 nil nil t))
+                             'face 'shadow))
+               " ")
+       'mouse-face 'highlight
+       'keymap (define-keymap "<down-mouse-1>" #'ignore "<mouse-1>" go))))
+
+  (defun ma/claude-panel--position (info)
+    "Return the top right corner position for the posframe described by INFO.
+Keep a margin of one character; offsets are pixels in graphical frames."
+    (let ((margin (frame-char-height (plist-get info :parent-frame))))
+      (cons (max 0 (- (plist-get info :parent-frame-width)
+                      (plist-get info :posframe-width)
+                      margin))
+            margin)))
+
+  (defvar-local ma/claude-panel--created nil
+    "Time when the Claude session of this buffer was created.")
+
+  (defvar-local ma/claude-panel--repo nil
+    "Git directory shared by all the working trees of this session's repo.")
+
+  (defun ma/claude-panel--mark-created ()
+    "Record the creation time of a Claude session buffer."
+    (when (string-prefix-p "*claude[" (buffer-name))
+      (setq ma/claude-panel--created (float-time))))
+  (add-hook 'ghostel-mode-hook #'ma/claude-panel--mark-created)
+
+  (defun ma/claude-panel--repo (buffer)
+    "Return the repo of the Claude session in BUFFER, asking git only once."
+    (with-current-buffer buffer
+      (or ma/claude-panel--repo
+          (let ((default-directory (claude-code-ide-mcp-session-project-dir
+                                    (claude-code-ide--buffer-session buffer))))
+            (setq ma/claude-panel--repo
+                  (or (ignore-errors
+                        (car (process-lines "git" "rev-parse" "--path-format=absolute"
+                                            "--git-common-dir")))
+                      default-directory))))))
+
+  (defun ma/claude-panel--sort (sessions)
+    "Sort SESSIONS by creation, keeping those of the same repo together.
+Each repo takes the place of its oldest session."
+    (let* ((created (lambda (s)
+                      (or (buffer-local-value 'ma/claude-panel--created (car s)) 0)))
+           (sorted (seq-sort-by created #'< sessions))
+           (groups (seq-group-by (lambda (s) (ma/claude-panel--repo (car s))) sorted)))
+      ;; Each group is (REPO OLDEST-SESSION ...).
+      (mapcan (lambda (group) (copy-sequence (cdr group)))
+              (seq-sort-by (lambda (group) (funcall created (cadr group)))
+                           #'< groups))))
+
+  (defun ma/claude-panel--text (sessions)
+    "Return the panel text for SESSIONS, padded in graphical frames."
+    (let ((text (mapconcat #'ma/claude-panel--line
+                           (ma/claude-panel--sort sessions) "\n")))
+      (if (display-graphic-p)
+          ;; Half a line is about as tall as a character is wide.
+          (let ((pad (lambda (s) (propertize s 'face '(:height 0.5)))))
+            (concat (funcall pad " \n") text "\n" (funcall pad " ")))
+        text)))
+
+  (defun ma/claude-panel--refresh ()
+    "Redraw the panel in the selected frame, or hide it without sessions."
+    (when (and ma/claude-panel-mode (posframe-workable-p))
+      (if-let* ((sessions (ma/claude-status--sessions)))
+          (posframe-show ma/claude-panel--buffer
+                         :string (ma/claude-panel--text sessions)
+                         :poshandler #'ma/claude-panel--position
+                         ;; Darker than the buffer, like the lsp-ui peek.
+                         :background-color (face-background 'mode-line nil t)
+                         :border-width 1
+                         :border-color (face-foreground 'shadow nil t)
+                         :lines-truncate t)
+        (posframe-hide ma/claude-panel--buffer))))
+
+  (defun ma/claude-panel--schedule (&rest _)
+    "Redraw the panel soon, off the terminal output path."
+    (when ma/claude-panel-mode
+      (run-at-time 0 nil #'ma/claude-panel--refresh)))
+  ;; Session buffers copy this hook when created, so add it unconditionally.
+  (add-hook 'ghostel-program-status-functions #'ma/claude-panel--schedule t)
+
+  (define-minor-mode ma/claude-panel-mode
+    "Show a floating panel with the state of every Claude session."
+    :global t
+    (when ma/claude-panel--timer
+      (cancel-timer ma/claude-panel--timer)
+      (setq ma/claude-panel--timer nil))
+    (if ma/claude-panel-mode
+        (progn
+          (require 'posframe)
+          (setq ma/claude-panel--timer
+                (run-with-timer 0 3 #'ma/claude-panel--refresh)))
+      (posframe-delete ma/claude-panel--buffer)))
+
+  (keymap-global-set "C-c c p" #'ma/claude-panel-mode)
+
   ;; Ctrl+G in Claude runs $EDITOR.  `emacsclient -t' would nest this same
   ;; Emacs inside its own terminal buffer (keys like C-x hit the outer frame),
   ;; so use plain emacsclient and show the file in the Claude window itself.
