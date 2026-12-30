@@ -407,6 +407,10 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
 ;; Persist history over Emacs restarts. Vertico sorts by history position.
 (use-package savehist
   :init
+  ;; Vertico ranks repeated elements higher.  Keep only one entry of each, so
+  ;; it sorts strictly by last use.
+  (setq history-delete-duplicates t
+        history-length 500)
   (savehist-mode))
 
 (use-package marginalia
