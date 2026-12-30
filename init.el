@@ -1328,7 +1328,24 @@ Installed as `forge-checkout-worktree-read-directory-function'."
                          ('approved  'ma/forge-pullreq-approved)
                          ('changes   'ma/forge-pullreq-changes)
                          ('commented 'default)
-                         (_          'shadow)))))))))
+                         (_          'shadow))))))))
+
+  (define-advice forge--format-topic-line (:around (fn topic &optional width) note-icon)
+    "In topic lists, start the line with an icon if TOPIC has a private note.
+  The other lines get a blank instead, to keep the titles aligned."
+    (let ((line (funcall fn topic width)))
+      ;; Only the lists pass WIDTH.
+      (if (not width)
+          line
+        (let ((note (oref topic note)))
+          (concat (if note
+                      (propertize (nerd-icons-mdicon "nf-md-note_text_outline"
+                                                     :face 'warning)
+                                  'help-echo note)
+                    " ")
+                  ;; The icon may be wider than a character.
+                  (propertize " " 'display '(space :align-to 2))
+                  line))))))
 
 (use-package git-modes :ensure t :diminish)
 (use-package git-timemachine :ensure t :diminish)
