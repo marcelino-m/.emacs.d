@@ -1260,7 +1260,7 @@ Installed as `forge-checkout-worktree-read-directory-function'."
   ;; which Forge declares but does not use, as an alist of (LOGIN . STATE).
   (defface ma/forge-pullreq-approved '((t :foreground "#7cb87c"))
     "Open PR with an approval and no changes requested.")
-  (defface ma/forge-pullreq-changes '((t :foreground "#d98e48"))
+  (defface ma/forge-pullreq-changes '((t :foreground "#c29a6b"))
     "Open PR with changes requested.")
   (defface ma/forge-pullreq-pending '((t :foreground "#7aa6c9"))
     "Open PR without a verdict yet.")
