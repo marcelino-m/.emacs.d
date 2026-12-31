@@ -2257,7 +2257,64 @@ examples/, tests/ or benches/ are never compiled and report nothing."
       (let ((display-buffer-alist
              '((".*" (display-buffer-no-window) (allow-no-window . t)))))
         (apply orig-fun args))))
-  (advice-add 'org-babel-detangle :around #'ma/org-babel-detangle-no-buffer-pop-up))
+  (advice-add 'org-babel-detangle :around #'ma/org-babel-detangle-no-buffer-pop-up)
+
+  (defun ma/org-link-choose-worktree (args)
+    "Ask which worktree the link in ARGS should point to.
+ARGS is the (LINK DESC) list `org-link--add-to-stored-links' receives.
+Links into a linked git worktree break once it is deleted, so when the
+link points into one, offer the main repo (the default) and the other
+worktrees, and swap the root of the link for the chosen one."
+    (pcase-let* ((`(,link ,desc) args)
+                 (normalize (lambda (dir)
+                              (file-name-as-directory
+                               (abbreviate-file-name (expand-file-name dir)))))
+                 (root (and (not (file-remote-p default-directory))
+                            (locate-dominating-file default-directory ".git")))
+                 (root (and root (funcall normalize root)))
+                 ;; `.git' is a plain file in linked worktrees, so ordinary
+                 ;; repos never pay for loading magit or running git.
+                 ;; `magit-list-worktrees' returns the main checkout first.
+                 (worktrees
+                  (and root
+                       (string-search root link)
+                       (file-regular-p (expand-file-name ".git" root))
+                       (require 'magit nil t)
+                       (cl-loop for (path _ branch bare _ _ prunable)
+                                in (magit-list-worktrees)
+                                for main = t then nil
+                                unless (or bare prunable)
+                                collect (list (funcall normalize path)
+                                              branch main)))))
+      (if (or (null (cdr worktrees))
+              ;; Already in the main checkout (e.g. a submodule).
+              (and (nth 2 (car worktrees))
+                   (file-equal-p root (caar worktrees))))
+          args
+        (let* ((relocate (lambda (dir) (string-replace root dir link)))
+               (annotate
+                (lambda (dir)
+                  (pcase-let* ((`(,_ ,branch ,main) (assoc dir worktrees))
+                               (new (funcall relocate dir))
+                               (file (and (string-prefix-p "file:" new)
+                                          (car (split-string (substring new 5)
+                                                             "::")))))
+                    (concat (format " (%s)" (or branch "detached"))
+                            (and main " main repo")
+                            (and (file-equal-p dir root) " current")
+                            (and file (not (file-exists-p file))
+                                 " [file not there]")))))
+               (choice (completing-read
+                        "Link to worktree: "
+                        (completion-table-with-metadata
+                         (mapcar #'car worktrees)
+                         `((display-sort-function . identity)
+                           (annotation-function . ,annotate)))
+                        nil t nil nil (caar worktrees))))
+          (list (funcall relocate choice)
+                (and desc (string-replace root choice desc)))))))
+  (advice-add 'org-link--add-to-stored-links
+              :filter-args #'ma/org-link-choose-worktree))
 
 (use-package org-contrib
   :ensure
