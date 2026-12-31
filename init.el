@@ -316,9 +316,10 @@ taken from: https://emacsredux.com/blog/2025/06/01/let-s-make-keyboard-quit-smar
    `(diff-removed  ((t (:background unspecified :foreground "#bc4d44" :extend t :inherit nil :bold nil))))
    `(diff-refine-added   ((t ( :foreground "#a0c66d"  :inverse-video nil :bold nil))))
    `(diff-refine-removed ((t ( :foreground "#e67e7d" :inverse-video nil :bold nil))))
-   `(org-block ((t (:extend t :background "#2B2F37"))))
-   `(org-block-begin-line ((t (:inherit nil :extend t :background "#262A31" :underline "#20232A"))))
-   `(org-block-end-line ((t (:inherit nil   :extend t :overline "#20232A"))))
+   ;; org blocks: same background as the buffer, delimited by thin gray lines
+   `(org-block ((t (:extend t :background unspecified))))
+   `(org-block-begin-line ((t (:inherit nil :extend t :background unspecified :foreground "#555555" :underline "#3a3a3a"))))
+   `(org-block-end-line ((t (:inherit org-block-begin-line :extend t :underline nil :overline "#3a3a3a"))))
    ;; ediff
    `(ediff-current-diff-A        ((t (:background "#303030" :foreground "#bc4d44" :extend t))))
    `(ediff-current-diff-B        ((t (:background "#303030" :foreground "#7a9d4d" :extend t))))
